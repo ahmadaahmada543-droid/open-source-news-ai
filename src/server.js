@@ -4,6 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getLatestRepositories, searchIssues, searchRepositories } from "./github.js";
 import { createAnswer } from "./answer.js";
+import { askOllama } from "./ollama.js";
+import { loadCorpus, searchCorpus } from "./store.js";
+import { collectArxiv, collectHackerNews, collectStackExchange, collectWikipedia } from "./sources.js";
+import { appendCorpus } from "./store.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, "../public");
@@ -47,6 +51,53 @@ async function handleApi(request, response, pathname) {
         searchIssues(question)
       ]);
       return sendJson(response, 200, createAnswer(question, [...repositories, ...issues]));
+    }
+    if (pathname === "/api/rag") {
+      const params = urlParams(request);
+      const question = (params.get("q") || "").trim();
+      if (!question) return sendJson(response, 400, { error: "q is required" });
+      const sources = searchCorpus(question, await loadCorpus(), 5);
+      if (!sources.length) return sendJson(response, 200, { answer: "No indexed sources found. Run npm run ingest -- <topic>.", sources });
+      try {
+        const answer = await askOllama(question, sources);
+        return sendJson(response, 200, { answer, sources, model: process.env.OLLAMA_MODEL || "qwen2.5:7b" });
+      } catch (error) {
+        const fallback = createAnswer(question, sources);
+        return sendJson(response, 200, {
+          answer: `${fallback.answer} Ollama is not running locally; install it and run ollama pull qwen2.5:7b to enable a generative answer.`,
+          sources,
+          model: "extractive-fallback"
+        });
+      }
+    }
+    if (request.method === "POST" && pathname === "/api/ingest") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      const { query } = JSON.parse(body || "{}");
+      if (!query) return sendJson(response, 400, { error: "query is required" });
+      const results = await Promise.allSettled([
+        collectWikipedia(query),
+        collectStackExchange(query),
+        collectArxiv(query),
+        collectHackerNews(),
+        searchRepositories(query)
+      ]);
+      const [wiki, stack, arxiv, hn, github] = results.map((result) =>
+        result.status === "fulfilled" ? result.value : []
+      );
+      const githubRecords = github.map((item) => ({
+        id: `github:${item.title}`,
+        title: item.title,
+        text: item.description || "",
+        url: item.url,
+        source: "github",
+        license: "Repository license; verify each repository"
+      }));
+      let added = 0;
+      for (const records of [wiki, stack, arxiv, hn, githubRecords]) {
+        added += await appendCorpus(records);
+      }
+      return sendJson(response, 200, { query, added });
     }
     return sendJson(response, 404, { error: "API endpoint not found" });
   } catch (error) {

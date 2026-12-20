@@ -27,3 +27,25 @@ npm run cli -- search machine learning
 npm run cli -- ask "How can I build a chatbot?"
 npm run cli -- ask "كيف أبني مساعداً ذكياً؟"
 ```
+
+## Local open model and data ingestion
+
+The project can use a free open-source model through [Ollama](https://ollama.com):
+
+```bash
+ollama pull qwen2.5:7b
+npm run ingest -- artificial intelligence
+npm start
+```
+
+Then call `http://localhost:3000/api/rag?q=How%20does%20RAG%20work%3F`.
+
+Ingestion is available for GitHub, Wikipedia, Stack Exchange, arXiv, and Hacker News.
+The corpus is stored in `data/corpus.jsonl`. Licensing and article text vary by source,
+so review source licenses before fine-tuning or redistribution.
+
+Export a local training dataset in JSONL format:
+
+```bash
+npm run prepare-training
+```

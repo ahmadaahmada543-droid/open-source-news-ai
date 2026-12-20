@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "cli": "node src/cli.js",
+    "ingest": "node src/ingest.js",
+    "prepare-training": "node src/export-training.js",
     "test": "node --test"
   },
   "engines": {

@@ -66,7 +66,7 @@ form.addEventListener("submit", async (event) => {
   answer.hidden = false;
   answer.textContent = "Searching public GitHub sources...";
   try {
-    const data = await load(`/api/answer?q=${encodeURIComponent(question)}`);
+    const data = await load(`/api/rag?q=${encodeURIComponent(question)}`);
     answer.dir = data.language === "ar" ? "rtl" : "ltr";
     answer.textContent = data.answer;
     renderItems(data.sources);
