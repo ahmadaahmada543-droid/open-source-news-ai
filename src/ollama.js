@@ -1,4 +1,4 @@
-export async function askOllama(question, context, model = process.env.OLLAMA_MODEL || "qwen2.5-coder:3b") {
+export async function askOllama(question, context, model = process.env.OLLAMA_MODEL || "qwen-code") {
   const host = process.env.OLLAMA_HOST || "http://localhost:11434";
   const response = await fetch(`${host}/api/chat`, {
     method: "POST",

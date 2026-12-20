@@ -49,3 +49,15 @@ Export a local training dataset in JSONL format:
 ```bash
 npm run prepare-training
 ```
+
+## API integration
+
+Set `OPEN_SOURCE_AI_API_KEY` before starting the server to protect external clients.
+The OpenAI-compatible endpoint accepts a Bearer key:
+
+```bash
+curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"Write a Python HTTP server"}]}'
+```

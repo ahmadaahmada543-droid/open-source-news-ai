@@ -17,7 +17,10 @@ const port = Number(process.env.PORT || 3000);
 function sendJson(response, status, value) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
+    "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
   });
   response.end(JSON.stringify(value));
 }
@@ -26,8 +29,43 @@ function urlParams(request) {
   return new URL(request.url, `http://${request.headers.host}`).searchParams;
 }
 
+function authorized(request) {
+  const expected = process.env.OPEN_SOURCE_AI_API_KEY;
+  if (!expected) return true;
+  const header = request.headers.authorization || "";
+  return header === `Bearer ${expected}`;
+}
+
 async function handleApi(request, response, pathname) {
   try {
+    if (pathname === "/v1/chat/completions") {
+      if (request.method !== "POST") return sendJson(response, 405, { error: "Method not allowed" });
+      if (!authorized(request)) return sendJson(response, 401, { error: "Invalid API key" });
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      const payload = JSON.parse(body || "{}");
+      const messages = Array.isArray(payload.messages) ? payload.messages : [];
+      const question = [...messages].reverse().find((message) => message.role === "user")?.content || "";
+      if (!question) return sendJson(response, 400, { error: "messages must include a user prompt" });
+      const sources = searchCorpus(question, await loadCorpus(), 5);
+      let answer;
+      try {
+        answer = await askOllama(question, sources);
+      } catch {
+        answer = chatFallback(question);
+      }
+      if (payload.stream) {
+        response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        response.end(answer);
+        return;
+      }
+      return sendJson(response, 200, {
+        id: `chatcmpl-${Date.now()}`,
+        object: "chat.completion",
+        model: process.env.OLLAMA_MODEL || "qwen-code",
+        choices: [{ index: 0, message: { role: "assistant", content: answer }, finish_reason: "stop" }]
+      });
+    }
     if (pathname === "/api/chat") {
       const params = urlParams(request);
       const question = (params.get("q") || "").trim();
@@ -141,7 +179,15 @@ async function serveStatic(response, pathname) {
 
 const server = http.createServer(async (request, response) => {
   const pathname = new URL(request.url, "http://localhost").pathname;
-  if (pathname.startsWith("/api/")) return handleApi(request, response, pathname);
+  if (request.method === "OPTIONS") {
+    response.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+    });
+    return response.end();
+  }
+  if (pathname.startsWith("/api/") || pathname.startsWith("/v1/")) return handleApi(request, response, pathname);
   if (await serveStatic(response, pathname)) return;
   sendJson(response, 404, { error: "Not found" });
 });
