@@ -10,6 +10,7 @@ import { loadCorpus, searchCorpus } from "./store.js";
 import { collectArxiv, collectHackerNews, collectStackExchange, collectWikipedia } from "./sources.js";
 import { appendCorpus } from "./store.js";
 import { chatFallback } from "./chat.js";
+import { cleanModelAnswer } from "./ollama.js";
 import {
   authenticatePassword,
   clearSessionCookie,
@@ -69,8 +70,20 @@ async function writeChats(chats) {
 }
 
 async function generateAnswer(question, history = []) {
-  const sources = searchCorpus(question, await loadCorpus(), 5);
-  const answer = await askOllama(question, sources, undefined, history);
+  const normalized = question.trim().toLowerCase();
+  if (/^(مرحبا|مرحبا بكم|اهلا|أهلا|السلام عليكم|hi|hello|hey)[!!.؟ ]*$/.test(normalized)) {
+    const arabic = /[\u0600-\u06FF]/.test(question);
+    return {
+      answer: arabic
+        ? "أهلاً بك! اسألني عن البرمجة، تصحيح الأخطاء، تصميم الأنظمة، الشبكات، أو الاستجابة للحوادث. يمكنك طلب كود بأي لغة برمجة."
+        : "Hello! Ask me about programming, debugging, system design, networking, or incident response. I can help with code in many languages.",
+      sources: [],
+      model: "private-assistant"
+    };
+  }
+  const programmingRequest = /\b(python|javascript|typescript|java|c#|c\+\+|c\b|rust|go|golang|php|ruby|swift|kotlin|html|css|sql|shell|bash|api|function|class|bug|debug|code|دالة|كود|برمج|بايثون|جافا|روست)\b/i.test(normalized);
+  const sources = programmingRequest ? [] : searchCorpus(question, await loadCorpus(), 5);
+  const answer = cleanModelAnswer(await askOllama(question, sources, undefined, history));
   return { answer, sources, model: process.env.OLLAMA_MODEL || "qwen-code" };
 }
 

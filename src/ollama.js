@@ -6,6 +6,12 @@ export async function askOllama(question, context, model = process.env.OLLAMA_MO
     body: JSON.stringify({
       model,
       stream: false,
+      options: {
+        temperature: 0.15,
+        top_p: 0.85,
+        repeat_penalty: 1.18,
+        num_ctx: 8192
+      },
       messages: [
         {
           role: "system",
@@ -24,5 +30,46 @@ export async function askOllama(question, context, model = process.env.OLLAMA_MO
   });
   if (!response.ok) throw new Error(`Ollama ${response.status}: ${await response.text()}`);
   const data = await response.json();
-  return data.message?.content || "";
+  return cleanModelAnswer(data.message?.content || "");
+}
+
+export function cleanModelAnswer(answer) {
+  let text = String(answer || "").replace(/\r/g, "").trim();
+  if (!text) return "";
+
+  if (text.includes("```")) {
+    const seen = new Set();
+    const lines = text.split("\n").filter((line) => {
+      const key = line.trim();
+      if (!key) return true;
+      if (key.startsWith("```") || key.startsWith("#")) return true;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 12000);
+  }
+
+  const seen = new Set();
+  const lines = text.split("\n").filter((line) => {
+    const key = line.trim().replace(/\s+/g, " ");
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  text = lines.join("\n").trim();
+
+  const sentences = text.match(/[^.!?؟!\n]+[.!?؟!]?/g) || [text];
+  const uniqueSentences = [];
+  const normalized = new Set();
+  for (const sentence of sentences) {
+    const key = sentence.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!key || normalized.has(key)) continue;
+    normalized.add(key);
+    uniqueSentences.push(sentence.trim());
+  }
+  text = uniqueSentences.join(" ").replace(/\n{3,}/g, "\n\n").trim();
+
+  return text.slice(0, 12000);
 }
