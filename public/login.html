@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Open Source AI</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#11182a;--border:#263249;--text:#edf3ff;--muted:#9da9be;--accent:#78a9ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% -20%,#18284a 0,#0b1020 48%);color:var(--text);font:16px system-ui,sans-serif}
+    main{width:min(420px,100%);padding:30px;border:1px solid var(--border);border-radius:20px;background:var(--panel);box-shadow:0 24px 80px #0005}
+    .mark{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#79aaff,#8a78ff);color:#09101d;font-weight:800}
+    h1{font-size:25px;margin:20px 0 6px}p{color:var(--muted);margin:0 0 22px}
+    label{display:block;margin:10px 0 7px;font-size:14px}input{width:100%;padding:13px;border:1px solid var(--border);border-radius:10px;background:#0b1020;color:var(--text);font:inherit}
+    button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;background:var(--accent);color:#09101d;font:700 16px system-ui;cursor:pointer}
+    #error{min-height:22px;margin-top:12px;color:#ff9a9a}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">AI</div>
+    <h1>Sign in</h1>
+    <p dir="auto">مساحة خاصة — سجّل الدخول للمتابعة / Private workspace</p>
+    <form id="login">
+      <label for="password">Password / كلمة المرور</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus>
+      <button type="submit">Continue / متابعة</button>
+      <div id="error" role="alert"></div>
+    </form>
+  </main>
+  <script>
+    document.querySelector("#login").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const error = document.querySelector("#error");
+      error.textContent = "";
+      try {
+        const response = await fetch("/api/login", {
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({password:document.querySelector("#password").value})
+        });
+        if (!response.ok) throw new Error("Wrong password / كلمة المرور غير صحيحة");
+        location.replace("/");
+      } catch (reason) {
+        error.textContent = reason.message;
+      }
+    });
+  </script>
+</body>
+</html>
