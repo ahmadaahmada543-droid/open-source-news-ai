@@ -33,7 +33,7 @@ npm run cli -- ask "كيف أبني مساعداً ذكياً؟"
 The project can use a free open-source model through [Ollama](https://ollama.com):
 
 ```bash
-ollama pull qwen2.5:7b
+ollama pull qwen2.5-coder:3b
 npm run ingest -- artificial intelligence
 npm start
 ```

@@ -8,6 +8,7 @@ import { askOllama } from "./ollama.js";
 import { loadCorpus, searchCorpus } from "./store.js";
 import { collectArxiv, collectHackerNews, collectStackExchange, collectWikipedia } from "./sources.js";
 import { appendCorpus } from "./store.js";
+import { chatFallback } from "./chat.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, "../public");
@@ -27,6 +28,22 @@ function urlParams(request) {
 
 async function handleApi(request, response, pathname) {
   try {
+    if (pathname === "/api/chat") {
+      const params = urlParams(request);
+      const question = (params.get("q") || "").trim();
+      if (!question) return sendJson(response, 400, { error: "q is required" });
+      const sources = searchCorpus(question, await loadCorpus(), 5);
+      try {
+        const answer = await askOllama(question, sources);
+        return sendJson(response, 200, { answer, sources, model: process.env.OLLAMA_MODEL || "qwen2.5-coder:3b" });
+      } catch {
+        return sendJson(response, 200, {
+          answer: chatFallback(question),
+          sources,
+          model: "built-in-chat"
+        });
+      }
+    }
     if (pathname === "/api/news") {
       const params = urlParams(request);
       const items = await getLatestRepositories(params.get("language") || "");
