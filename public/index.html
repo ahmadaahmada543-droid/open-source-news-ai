@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Source News AI</title>
+  <style>
+    :root { color-scheme: dark; --bg:#09111f; --panel:#111c2e; --text:#eef4ff; --muted:#9fb0c8; --accent:#57a6ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width:980px; margin:auto; padding:32px 20px 64px; }
+    h1 { margin:0 0 8px; }
+    .subtitle { color:var(--muted); margin:0 0 24px; }
+    .search { display:flex; gap:8px; }
+    input, button { border:1px solid #293b58; border-radius:10px; padding:13px 14px; font-size:16px; }
+    input { flex:1; background:#0d1727; color:var(--text); }
+    button { background:var(--accent); color:#04101e; font-weight:700; cursor:pointer; }
+    #answer { margin:24px 0; padding:18px; background:var(--panel); border-radius:12px; line-height:1.7; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+    article { background:var(--panel); border-radius:12px; padding:16px; }
+    article a { color:var(--accent); text-decoration:none; font-weight:700; }
+    article p { color:var(--muted); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Open Source News AI</h1>
+  <p class="subtitle" dir="auto">اطرح سؤالاً بالعربية أو الإنجليزية / Ask in Arabic or English</p>
+  <form class="search" id="search-form">
+    <input id="question" dir="auto" placeholder="ما المشاريع المناسبة لبناء مساعد ذكاء اصطناعي؟" required>
+    <button type="submit">إجابة / Answer</button>
+  </form>
+  <section id="answer" hidden></section>
+  <section class="grid" id="results"></section>
+</main>
+<script>
+const form = document.querySelector("#search-form");
+const answer = document.querySelector("#answer");
+const results = document.querySelector("#results");
+
+async function load(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error((await response.json()).error || "Request failed");
+  return response.json();
+}
+
+function renderItems(items) {
+  const escapeHtml = (value) => String(value || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+
+  results.innerHTML = items.map((item) => `
+    <article>
+      <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
+      <p>${escapeHtml(item.description || "No description")}</p>
+      ${item.language ? `<small>Language: ${escapeHtml(item.language)}</small>` : ""}
+    </article>
+  `).join("");
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = document.querySelector("#question").value.trim();
+  if (!question) return;
+  answer.hidden = false;
+  answer.textContent = "Searching public GitHub sources...";
+  try {
+    const data = await load(`/api/answer?q=${encodeURIComponent(question)}`);
+    answer.dir = data.language === "ar" ? "rtl" : "ltr";
+    answer.textContent = data.answer;
+    renderItems(data.sources);
+  } catch (error) {
+    answer.textContent = error.message;
+  }
+});
+
+load("/api/news")
+  .then((data) => renderItems(data.items))
+  .catch((error) => {
+    results.innerHTML = `<article><p>${error.message}</p></article>`;
+  });
+</script>
+</body>
+</html>

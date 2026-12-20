@@ -1,0 +1,15 @@
+{
+  "name": "open-source-news-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bilingual open-source news and GitHub answer platform",
+  "scripts": {
+    "start": "node src/server.js",
+    "cli": "node src/cli.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
